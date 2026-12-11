@@ -19,6 +19,10 @@
     <xsl:param name="name" as="xs:string"/>
     <xsl:sequence select="z:account-source($fact) = $source and (if ($id != '') then $fact/who = $id else (not($fact/who) and $fact/who_name = $name))"/>
   </xsl:function>
+  <xsl:function name="z:identity-login" as="xs:string">
+    <xsl:param name="identity" as="element(f)"/>
+    <xsl:sequence select="string(($identity/name/v | $identity/name[not(v)])[normalize-space(.) != ''][1])"/>
+  </xsl:function>
   <xsl:variable name="days" select="z:pmp('hr', 'days_of_running_balance', '28')"/>
   <xsl:variable name="weeks" select="xs:integer(ceiling(xs:float($days) div 7))"/>
   <xsl:variable name="since" select="xs:dateTime($today) - xs:dayTimeDuration(concat('P', $days, 'D'))"/>
@@ -318,16 +322,16 @@
           <xsl:sort select="sum(current-group()/award)" data-type="number" order="descending"/>
           <xsl:variable name="source" select="z:account-source(.)"/>
           <xsl:variable name="id" select="string(who)"/>
-          <xsl:variable name="identities" select="$fb/f[what='who-has-name' and who=$id and z:account-source(.)=$source and normalize-space(name) != '']"/>
+          <xsl:variable name="identities" select="$fb/f[what='who-has-name' and who=$id and z:account-source(.)=$source and z:identity-login(.) != '']"/>
           <xsl:variable name="name">
             <xsl:choose>
               <xsl:when test="$id != '' and $identities">
                 <xsl:for-each select="$identities">
                   <xsl:sort select="exists(when)" data-type="number" order="ascending"/>
                   <xsl:sort select="z:when(when)" order="ascending"/>
-                  <xsl:sort select="name" order="ascending"/>
+                  <xsl:sort select="z:identity-login(.)" order="ascending"/>
                   <xsl:if test="position() = last()">
-                    <xsl:value-of select="name"/>
+                    <xsl:value-of select="z:identity-login(.)"/>
                   </xsl:if>
                 </xsl:for-each>
               </xsl:when>
@@ -423,7 +427,7 @@
         </span>
         <xsl:text> (</xsl:text>
         <xsl:variable name="c" select="count($facts[z:same-account(., $source, $id, $name)]/award)"/>
-        <a href="#" onclick="$('.{$details}').toggle(); return false;">
+        <a href="#" aria-expanded="false" onclick="$('.{$details}').toggle(); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true'); return false;">
           <xsl:value-of select="$c"/>
           <xsl:text> award</xsl:text>
           <xsl:if test="$c != 1">
